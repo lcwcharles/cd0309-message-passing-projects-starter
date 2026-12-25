@@ -6,7 +6,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends gcc libgeos-dev libpq-dev && \
     rm -rf /var/lib/apt/lists/*
 COPY requirements.txt requirements.txt
-RUN pip install -r requirements.txt
+RUN pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 
 EXPOSE 5000
 

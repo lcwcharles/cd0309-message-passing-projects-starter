@@ -50,33 +50,66 @@ class ConnectionService:
             """
         SELECT  person_id, id, ST_X(coordinate), ST_Y(coordinate), creation_time
         FROM    location
-        WHERE   ST_DWithin(coordinate::geography,ST_SetSRID(ST_MakePoint(:latitude,:longitude),4326)::geography, :meters)
+        WHERE   ST_DWithin(coordinate::geography,ST_SetSRID(ST_MakePoint(:longitude, :latitude),4326)::geography, :meters)
         AND     person_id != :person_id
         AND     TO_DATE(:start_date, 'YYYY-MM-DD') <= creation_time
         AND     TO_DATE(:end_date, 'YYYY-MM-DD') > creation_time;
         """
         )
         result: List[Connection] = []
-        for line in tuple(data):
-            for (
-                exposed_person_id,
-                location_id,
-                exposed_lat,
-                exposed_long,
-                exposed_time,
-            ) in db.engine.execute(query, **line):
-                location = Location(
-                    id=location_id,
-                    person_id=exposed_person_id,
-                    creation_time=exposed_time,
-                )
-                location.set_wkt_with_coords(exposed_lat, exposed_long)
+        # for line in tuple(data):
+        #     for (
+        #         exposed_person_id,
+        #         location_id,
+        #         exposed_lat,
+        #         exposed_long,
+        #         exposed_time,
+        #     ) in db.engine.execute(query, **line):
+        #         location = Location(
+        #             id=location_id,
+        #             person_id=exposed_person_id,
+        #             creation_time=exposed_time,
+        #         )
+        #         location.set_wkt_with_coords(exposed_lat, exposed_long)
 
-                result.append(
-                    Connection(
-                        person=person_map[exposed_person_id], location=location,
+        #         result.append(
+        #             Connection(
+        #                 person=person_map[exposed_person_id], location=location,
+        #             )
+        #         )
+
+        # SQLAlchemy 2.x: execute through Connection, not Engine
+        with db.engine.connect() as connection:
+            for line in data:
+                rows = connection.execute(query, line)
+
+                for (
+                    exposed_person_id,
+                    location_id,
+                    exposed_long,
+                    exposed_lat,
+                    exposed_time,
+                ) in rows:
+                    location = Location(
+                        id=location_id,
+                        person_id=exposed_person_id,
+                        creation_time=exposed_time,
                     )
-                )
+
+                    location.set_wkt_with_coords(
+                        exposed_long, exposed_lat
+                    )
+
+                    person = person_map.get(exposed_person_id)
+                    if person is None:
+                        continue
+
+                    result.append(
+                        Connection(
+                            person=person,
+                            location=location,
+                        )
+                    )
 
         return result
 

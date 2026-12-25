@@ -37,7 +37,7 @@ class Location(db.Model):
         if not self._wkt_shape:
             point: Point = to_shape(self.coordinate)
             # normalize WKT returned by to_wkt() from shapely and ST_AsText() from DB
-            self._wkt_shape = point.to_wkt().replace("POINT ", "ST_POINT")
+            self._wkt_shape = point.wkt.replace("POINT ", "ST_POINT")
         return self._wkt_shape
 
     @wkt_shape.setter
@@ -45,18 +45,19 @@ class Location(db.Model):
         self._wkt_shape = v
 
     def set_wkt_with_coords(self, lat: str, long: str) -> str:
-        self._wkt_shape = f"ST_POINT({lat} {long})"
+        self._wkt_shape = f"ST_POINT({long} {lat})"
         return self._wkt_shape
 
     @hybrid_property
     def longitude(self) -> str:
         coord_text = self.wkt_shape
-        return coord_text[coord_text.find(" ") + 1 : coord_text.find(")")]
+        return coord_text[coord_text.find("(") + 1 : coord_text.find(" ")]
 
     @hybrid_property
     def latitude(self) -> str:
         coord_text = self.wkt_shape
-        return coord_text[coord_text.find("(") + 1 : coord_text.find(" ")]
+        return coord_text[coord_text.find(" ") + 1 : coord_text.find(")")]
+    
 
 
 @dataclass
